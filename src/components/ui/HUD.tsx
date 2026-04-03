@@ -1,15 +1,17 @@
+// Update the Props interface
 interface HUDProps {
   score: number;
   moves: number;
   timeLeft: number;
   gameStatus: 'playing' | 'won' | 'lost';
+  currentLevel: number;
   onRestart: () => void;
+  onNextLevel: () => void;
 }
 
-export default function HUD({ score, moves, timeLeft, gameStatus, onRestart }: HUDProps) {
+export default function HUD({ score, moves, timeLeft, gameStatus, currentLevel, onRestart, onNextLevel }: HUDProps) {
   // Calculate percentage for the timer bar width
-  const timePercent = (timeLeft / 60) * 100;
-  // Make it turn red if less than 15 seconds!
+ const timePercent = (timeLeft / (currentLevel === 1 ? 60 : 90)) * 100; // Adjust max time for percent
   const isTimeLow = timeLeft <= 15;
   const barColor = isTimeLow ? '#ff4757' : '#2ed573';
 
@@ -34,10 +36,10 @@ export default function HUD({ score, moves, timeLeft, gameStatus, onRestart }: H
         border: '1px solid rgba(255, 255, 255, 0.1)',
         minWidth: '200px'
       }}>
-        <h2 style={{ margin: '0 0 15px 0', fontSize: '22px', color: '#00bcd4', letterSpacing: '2px' }}>
+        <h2 style={{ margin: '0 0 5px 0', fontSize: '22px', color: '#00bcd4', letterSpacing: '2px' }}>
           NEXUS MEMORY
         </h2>
-        
+        <p style={{ margin: '0 0 15px 0', fontSize: '14px', color: '#aaa' }}>LEVEL {currentLevel}</p>
        {/* Timer Bar Container */}
         <div style={{ width: '100%', height: '8px', background: '#333', borderRadius: '4px', overflow: 'hidden', marginBottom: '15px' }}>
           {/* The actual shrinking bar */}
@@ -73,24 +75,44 @@ export default function HUD({ score, moves, timeLeft, gameStatus, onRestart }: H
           
           <p style={{ fontSize: '24px', marginBottom: '40px', color: '#aaa' }}>
             {gameStatus === 'won' 
-              ? <>Final Score: <span style={{ color: '#00bcd4' }}>{score}</span> in {moves} moves.</>
+              ? <>Level {currentLevel} Cleared! Score: <span style={{ color: '#00bcd4' }}>{score}</span></>
               : "Out of time! The connection was lost."
             }
           </p>
 
-          <button 
-            onClick={onRestart}
-            style={{
-              padding: '15px 50px', fontSize: '20px', fontWeight: 'bold', cursor: 'pointer',
-              backgroundColor: 'transparent', color: '#00bcd4', 
-              border: '2px solid #00bcd4', borderRadius: '4px', textTransform: 'uppercase', 
-              letterSpacing: '3px', transition: 'all 0.3s ease'
-            }}
-            onMouseOver={(e) => { e.currentTarget.style.backgroundColor = '#00bcd4'; e.currentTarget.style.color = '#000'; }}
-            onMouseOut={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = '#00bcd4'; }}
-          >
-            {gameStatus === 'won' ? 'Play Again' : 'Retry Connection'}
-          </button>
+          <div style={{ display: 'flex', gap: '20px' }}>
+            {/* If they won level 1, show Next Level button */}
+            {gameStatus === 'won' && currentLevel === 1 && (
+              <button 
+                onClick={onNextLevel}
+                style={{
+                  padding: '15px 50px', fontSize: '20px', fontWeight: 'bold', cursor: 'pointer',
+                  backgroundColor: '#00bcd4', color: '#000', 
+                  border: '2px solid #00bcd4', borderRadius: '4px', textTransform: 'uppercase', 
+                  letterSpacing: '3px', transition: 'all 0.3s ease'
+                }}
+                onMouseOver={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = '#00bcd4'; }}
+                onMouseOut={(e) => { e.currentTarget.style.backgroundColor = '#00bcd4'; e.currentTarget.style.color = '#000'; }}
+              >
+                Proceed to Level 2
+              </button>
+            )}
+            
+            {/* Always show a retry/restart button */}
+            <button 
+              onClick={onRestart}
+              style={{
+                padding: '15px 50px', fontSize: '20px', fontWeight: 'bold', cursor: 'pointer',
+                backgroundColor: 'transparent', color: '#00bcd4', 
+                border: '2px solid #00bcd4', borderRadius: '4px', textTransform: 'uppercase', 
+                letterSpacing: '3px', transition: 'all 0.3s ease'
+              }}
+              onMouseOver={(e) => { e.currentTarget.style.backgroundColor = '#00bcd4'; e.currentTarget.style.color = '#000'; }}
+              onMouseOut={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = '#00bcd4'; }}
+            >
+              {gameStatus === 'won' && currentLevel === 2 ? 'Play Again' : 'Retry Level'}
+            </button>
+          </div>
         </div>
       )}
     </>

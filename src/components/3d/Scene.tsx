@@ -1,42 +1,58 @@
-// @refresh reset
+// src/components/3d/Scene.tsx
 import { useMemo, useState } from 'react';
 import MemoryCard from './MemoryCard';
-import Particles from './Particles'; // Import our new effect!
+import Particles from './Particles';
 import { playMatchSound, playErrorSound } from '../../utils/audio';
-const colorPairs = [
+
+// Level 1: 16 cards (8 pairs)
+const level1Colors = [
   '#ff4757', '#ff4757', '#2ed573', '#2ed573', '#1e90ff', '#1e90ff', '#ffa502', '#ffa502',
   '#ff6b81', '#ff6b81', '#a4b0be', '#a4b0be', '#7bed9f', '#7bed9f', '#5352ed', '#5352ed'
 ];
 
+// Level 2: 24 cards (12 pairs) - Added 4 new colors
+const level2Colors = [
+  ...level1Colors,
+  '#ffeb3b', '#ffeb3b', // Yellow
+  '#00bcd4', '#00bcd4', // Cyan
+  '#9c27b0', '#9c27b0', // Purple
+  '#e91e63', '#e91e63'  // Deep Pink
+];
+
 const shuffleArray = (array: string[]) => [...array].sort(() => Math.random() - 0.5);
 
-// Constants for our grid
 const spacingX = 2.5;
 const spacingY = 3.5;
 
-// Helper function to calculate a card's exact 3D position based on its index
-const getCardPosition = (index: number): [number, number, number] => {
-  const column = index % 4; 
-  const row = Math.floor(index / 4); 
-  const x = (column * spacingX) - (spacingX * 1.5);
-  const y = (row * -spacingY) + (spacingY * 1.5);
-  return [x, y, 0];
-};
+export default function Scene({ setScore, setMoves, setGameStatus, gameStatus = 'playing', level = 1 }: any) {
+  // Determine which colors to use based on the level
+  const activeColors = level === 1 ? level1Colors : level2Colors;
+  const numColumns = level === 1 ? 4 : 6; // Level 1 is 4x4, Level 2 is 6x4
 
-export default function Scene({ setScore, setMoves, setGameStatus, gameStatus = 'playing' }: any) {
-  const shuffledColors = useMemo(() => shuffleArray(colorPairs), []);
+  const shuffledColors = useMemo(() => shuffleArray(activeColors), [activeColors]);
   
   const [selectedCards, setSelectedCards] = useState<number[]>([]);
   const [matchedCards, setMatchedCards] = useState<number[]>([]);
   const [isLocked, setIsLocked] = useState(false);
-  
-  // NEW STATE: Keep track of active particle bursts
   const [bursts, setBursts] = useState<{ id: number; position: [number, number, number]; color: string }[]>([]);
+
+  const getCardPosition = (index: number): [number, number, number] => {
+    const column = index % numColumns; 
+    const row = Math.floor(index / numColumns); 
+    
+    // Adjust centering based on number of columns
+    const xOffset = (numColumns - 1) * spacingX / 2;
+    const yOffset = ( (activeColors.length / numColumns) - 1 ) * spacingY / 2;
+
+    const x = (column * spacingX) - xOffset;
+    const y = (row * -spacingY) + yOffset;
+    return [x, y, 0];
+  };
 
   const handleCardClick = (index: number) => {
     if (gameStatus !== 'playing') return; 
-    
     if (isLocked || matchedCards.includes(index) || selectedCards.includes(index)) return;
+    
     const newSelected = [...selectedCards, index];
     setSelectedCards(newSelected);
 
@@ -48,10 +64,8 @@ export default function Scene({ setScore, setMoves, setGameStatus, gameStatus = 
       const matchColor = shuffledColors[firstIndex];
 
       if (matchColor === shuffledColors[secondIndex]) {
-        // --- MATCH FOUND! ---
-        playMatchSound(); // 2. Add match sound here!  // --- MATCH FOUND! ---
+        playMatchSound(); 
         
-        // 1. Create two particle bursts at the positions of the two cards
         const burstId = Date.now();
         const newBursts = [
           { id: burstId, position: getCardPosition(firstIndex), color: matchColor },
@@ -60,15 +74,14 @@ export default function Scene({ setScore, setMoves, setGameStatus, gameStatus = 
         
         setBursts((prev) => [...prev, ...newBursts]);
 
-        // 2. Remove the bursts from the state after 1.5 seconds so our game doesn't slow down
         setTimeout(() => {
           setBursts((prev) => prev.filter(b => b.id !== burstId && b.id !== burstId + 1));
         }, 1500);
 
-        // 3. Normal game logic
         setMatchedCards((prev) => {
           const newMatched = [...prev, firstIndex, secondIndex];
-         if (newMatched.length === colorPairs.length) setTimeout(() => setGameStatus('won'), 500); 
+          // Check against the active length!
+         if (newMatched.length === activeColors.length) setTimeout(() => setGameStatus('won'), 500); 
           return newMatched;
         });
 
@@ -76,8 +89,7 @@ export default function Scene({ setScore, setMoves, setGameStatus, gameStatus = 
         setSelectedCards([]);
         setIsLocked(false);
       } else {
-        // --- NO MATCH ---
-        playErrorSound(); // 3. Add error sound here!
+        playErrorSound(); 
         setScore((prev: number) => Math.max(0, prev - 10));
         setTimeout(() => {
           setSelectedCards([]);
@@ -89,12 +101,8 @@ export default function Scene({ setScore, setMoves, setGameStatus, gameStatus = 
 
   return (
     <>
-      {/* 1. Render the Grid of Cards */}
       {shuffledColors.map((color, index) => {
         const isFlipped = selectedCards.includes(index) || matchedCards.includes(index);
-        
-        // NUEVO: La carta se desactiva si el tablero está bloqueado, 
-        // si ya fue adivinada, o si el juego ya terminó.
         const isDisabled = isLocked || matchedCards.includes(index) || gameStatus !== 'playing';
 
         return (
@@ -103,11 +111,19 @@ export default function Scene({ setScore, setMoves, setGameStatus, gameStatus = 
             position={getCardPosition(index)} 
             backColor={color}
             isFlipped={isFlipped} 
-            disabled={isDisabled} // <-- Pasamos la propiedad aquí
+            disabled={isDisabled} 
             onClick={() => handleCardClick(index)}
           />
         );
       })}
+
+      {bursts.map((burst) => (
+        <Particles 
+          key={burst.id} 
+          position={[burst.position[0], burst.position[1], 0.5]} 
+          color={burst.color} 
+        />
+      ))}
     </>
   );
 }
